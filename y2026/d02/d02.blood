@@ -1,0 +1,48 @@
+/// Advent of Code 2026, day 2.
+///
+/// Walk a repeating pattern of six colors, always to the next match, and add
+/// up the distance: in the given order for part one, and with the moves
+/// reordered to go as far as possible each time for part two.
+namespace aoc.y2026.d02
+
+const COLORS: str = "roygbv"
+
+pub fn part_one(text: str) -> i64 fails { std.NotFound } {
+    let program = text.trim()
+    let at: u64 = 0
+    let total: u64 = 0
+    for i in 0..program.len() {
+        let target = COLORS.find(program[i..i + 1])?
+        // Staying on the same color means a full lap of six, never zero.
+        total += (target + 5 - at) % 6 + 1
+        at = target
+    }
+    total.to_i64()
+}
+
+pub fn part_two(text: str) -> i64 fails { std.NotFound } {
+    let program = text.trim()
+    let left: Vec<u64> = [0, 0, 0, 0, 0, 0]
+    for i in 0..program.len() {
+        left[COLORS.find(program[i..i + 1])?] += 1
+    }
+    let at: u64 = 0
+    let total: u64 = 0
+    // The current color is always the furthest, then the one before it, so the
+    // best order uses up each color in turn while stepping backwards.
+    for back in 0..6 {
+        let target = (6 - back) % 6
+        if left[target] > 0 {
+            total += (target + 5 - at) % 6 + 1 + 6 * (left[target] - 1)
+            at = target
+        }
+    }
+    total.to_i64()
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.NotFound } {
+    let text = aoc.input.load("inputs/2026/02.txt")?
+    let one = part_one(text)?
+    let two = part_two(text)?
+    aoc.input.report("$one", "$two")?
+}

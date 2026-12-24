@@ -1,0 +1,24 @@
+namespace aoc.y2026.d02
+
+// The puzzle's samples live in a file that Git ignores, one program per line,
+// so no puzzle text is published.
+const SAMPLE: str = "inputs/2026/02-sample.txt"
+const SAMPLE_TWO: str = "inputs/2026/02-sample-two.txt"
+
+test "2026 day 02 part one, samples" {
+    provide { std.sys.Host } {
+        let programs = aoc.input.lines(std.sys.Fs.read_text(SAMPLE)?)
+        let distances: Vec<i64> = []
+        for program in programs { distances.push(part_one(program)?) }
+        assert distances == [16, 11, 30, 35]
+    }
+}
+
+test "2026 day 02 part two, samples" {
+    provide { std.sys.Host } {
+        let programs = aoc.input.lines(std.sys.Fs.read_text(SAMPLE_TWO)?)
+        let distances: Vec<i64> = []
+        for program in programs { distances.push(part_two(program)?) }
+        assert distances == [32, 33, 55, 103]
+    }
+}
