@@ -1,0 +1,40 @@
+/// Advent of Code 2026, day 1.
+///
+/// Count how often each ID appears, order the IDs by that count, and multiply
+/// three of them: the most common for part one, the least common for part two.
+namespace aoc.y2026.d01
+
+/// Every distinct ID, most common first.
+fn ids_by_count(text: str) -> Vec<i64> fails { std.Malformed, std.Overflow } {
+    let counts: Map<i64, i64> = Map.new()
+    for line in aoc.input.lines(text) {
+        for id in aoc.input.ints(line)? {
+            let n = counts.lookup(id) ?? 0
+            counts.insert(id, n + 1)
+        }
+    }
+    let ranked: Vec<(i64, i64)> = []
+    counts.for_each { id, n => ranked.push((n, id)) }
+    ranked.sort_by { a, b => b.0.cmp(a.0) }
+    let ids: Vec<i64> = []
+    for pair in ranked { ids.push(pair.1) }
+    ids
+}
+
+pub fn part_one(text: str) -> i64 fails { std.Malformed, std.Overflow } {
+    let ids = ids_by_count(text)?
+    ids[0] * ids[1] * ids[2]
+}
+
+pub fn part_two(text: str) -> i64 fails { std.Malformed, std.Overflow } {
+    let ids = ids_by_count(text)?
+    let n = ids.len()
+    ids[n - 1] * ids[n - 2] * ids[n - 3]
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let text = aoc.input.load("inputs/2026/01.txt")?
+    let one = part_one(text)?
+    let two = part_two(text)?
+    aoc.input.report("$one", "$two")?
+}
