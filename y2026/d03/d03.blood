@@ -1,0 +1,53 @@
+/// Advent of Code 2026, day 3.
+///
+/// Count the squares that have a tree on all four corners. Two trees fix one
+/// side of a square, and turning that side by 90 degrees gives the other two
+/// corners, so only pairs of trees need checking. Part one takes level sides
+/// only, part two takes any tilt.
+namespace aoc.y2026.d03
+
+const TREE: u8 = '#'
+
+fn is_tree(rows: Vec<str>, r: i64, c: i64) -> bool {
+    if r < 0 || c < 0 || r >= rows.len().to_i64() { return false }
+    let row = rows[r.to_u64()]
+    c < row.len().to_i64() && row.byte(c.to_u64()) == TREE
+}
+
+fn count_squares(text: str, tilted: bool) -> i64 {
+    let rows = aoc.input.lines(text)
+    let trees: Vec<(i64, i64)> = []
+    for r in 0..rows.len() {
+        for c in 0..rows[r].len() {
+            if rows[r].byte(c) == TREE { trees.push((r.to_i64(), c.to_i64())) }
+        }
+    }
+    let squares: i64 = 0
+    for i in 0..trees.len() {
+        let (r1, c1) = trees[i]
+        for j in i + 1..trees.len() {
+            let (r2, c2) = trees[j]
+            let down = r2 - r1
+            let right = c2 - c1
+            if down > 0 && !tilted { break }
+            // Exactly one side of each square runs rightwards without rising,
+            // so every square is counted once.
+            if right <= 0 { continue }
+            if is_tree(rows, r1 + right, c1 - down) && is_tree(rows, r2 + right, c2 - down) {
+                squares += 1
+            }
+        }
+    }
+    squares
+}
+
+pub fn part_one(text: str) -> i64 { count_squares(text, false) }
+
+pub fn part_two(text: str) -> i64 { count_squares(text, true) }
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let text = aoc.input.load("inputs/2026/03.txt")?
+    let one = part_one(text)
+    let two = part_two(text)
+    aoc.input.report("$one", "$two")?
+}

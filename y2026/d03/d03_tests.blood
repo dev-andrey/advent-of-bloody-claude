@@ -1,0 +1,22 @@
+namespace aoc.y2026.d03
+
+// The puzzle's samples live in files that Git ignores, so no puzzle text is published.
+// Each holds every example map for its part, in order, with an empty line between them.
+const SAMPLE: str = "inputs/2026/03-sample.txt"
+const SAMPLE_TWO: str = "inputs/2026/03-sample-two.txt"
+
+test "2026 day 03 part one, samples" {
+    provide { std.sys.Host } {
+        let counts: Vec<i64> = []
+        for map in std.sys.Fs.read_text(SAMPLE)?.split("\n\n") { counts.push(part_one(map)) }
+        assert counts == [1, 1, 1, 1, 2, 2, 2, 2, 5, 30]
+    }
+}
+
+test "2026 day 03 part two, samples" {
+    provide { std.sys.Host } {
+        let counts: Vec<i64> = []
+        for map in std.sys.Fs.read_text(SAMPLE_TWO)?.split("\n\n") { counts.push(part_two(map)) }
+        assert counts == [1, 1, 1, 1, 6, 6, 5, 196]
+    }
+}
