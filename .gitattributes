@@ -1,0 +1,2 @@
+# GitHub has no Blood grammar yet; Rust's is the closest match for colors.
+*.blood linguist-language=Rust
