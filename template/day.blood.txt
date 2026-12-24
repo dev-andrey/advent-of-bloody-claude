@@ -1,0 +1,24 @@
+/// Advent of Code @YEAR@, day @DAY@.
+namespace aoc.y@YEAR@.d@DD@
+
+pub fn part_one(text: str) -> i64 fails { std.Malformed, std.Overflow } {
+    let total: i64 = 0
+    for line in aoc.input.lines(text) {
+        for n in aoc.input.ints(line)? {
+            total += n
+        }
+    }
+    total
+}
+
+pub fn part_two(text: str) -> i64 fails { std.Malformed, std.Overflow } {
+    let count = aoc.input.lines(text).len()
+    count.to_i64()
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let text = aoc.input.load("inputs/@YEAR@/@DD@.txt")?
+    let one = part_one(text)?
+    let two = part_two(text)?
+    aoc.input.report("$one", "$two")?
+}

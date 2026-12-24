@@ -1,0 +1,19 @@
+namespace aoc.y@YEAR@.d@DD@
+
+// The puzzle's sample lives in a file that Git ignores, so no puzzle text is published.
+const SAMPLE: str = "inputs/@YEAR@/@DD@-sample.txt"
+
+test "@YEAR@ day @DD@ part one, sample" {
+    provide { std.sys.Host } {
+        let sample = std.sys.Fs.read_text(SAMPLE)?
+        assert part_one(sample)? == -1
+    }
+}
+
+@skip("part two is not unlocked yet")
+test "@YEAR@ day @DD@ part two, sample" {
+    provide { std.sys.Host } {
+        let sample = std.sys.Fs.read_text(SAMPLE)?
+        assert part_two(sample)? == -1
+    }
+}

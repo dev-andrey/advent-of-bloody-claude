@@ -1,0 +1,11 @@
+namespace aoc.y2026.d00
+
+const SAMPLE: str = "3 9 4\n1 2 2\n8 1 5\n"
+
+test "2026 day 00 part one, sample" {
+    assert part_one(SAMPLE)? == 19
+}
+
+test "2026 day 00 part two, sample" {
+    assert part_two(SAMPLE)? == 1
+}

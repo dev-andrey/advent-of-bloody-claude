@@ -1,0 +1,38 @@
+/// Day 0: a made-up puzzle that proves the kit works.
+///
+/// Each line is a sled's list of present weights. Part one: add up the
+/// heaviest present of every sled. Part two: count the sleds whose weights
+/// never decrease from left to right.
+namespace aoc.y2026.d00
+
+pub fn part_one(text: str) -> i64 fails { std.Malformed, std.Overflow } {
+    let total: i64 = 0
+    for line in aoc.input.lines(text) {
+        let best = std.i64.MIN
+        for n in aoc.input.ints(line)? {
+            if n > best { best = n }
+        }
+        total += best
+    }
+    total
+}
+
+pub fn part_two(text: str) -> i64 fails { std.Malformed, std.Overflow } {
+    let count: i64 = 0
+    for line in aoc.input.lines(text) {
+        let xs = aoc.input.ints(line)?
+        let ok = true
+        for i in 1..xs.len() {
+            if xs[i] < xs[i - 1] { ok = false }
+        }
+        if ok { count += 1 }
+    }
+    count
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let text = aoc.input.load("y2026/d00/input.txt")?
+    let one = part_one(text)?
+    let two = part_two(text)?
+    aoc.input.report("$one", "$two")?
+}
