@@ -1,0 +1,18 @@
+namespace aoc.y2026.d12
+
+// The puzzle's sample lives in a file that Git ignores, so no puzzle text is published.
+const SAMPLE: str = "inputs/2026/12-sample.txt"
+
+test "2026 day 12 no expansions, sample" {
+    provide { std.sys.Host } {
+        let sample = std.sys.Fs.read_text(SAMPLE)?
+        assert cross(sample, 0)? == 40
+    }
+}
+
+test "2026 day 12 part one, sample" {
+    provide { std.sys.Host } {
+        let sample = std.sys.Fs.read_text(SAMPLE)?
+        assert part_one(sample)? == 19472200
+    }
+}

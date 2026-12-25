@@ -1,0 +1,206 @@
+/// Advent of Code 2026, day 12.
+///
+/// Rooms are made of rooms, nine levels deep, so the full map is far too big to walk.
+/// Only the middle door of each side leads anywhere, at every level. A room of any
+/// size is therefore just the distances between four doors, and each level's distances
+/// come from the level below.
+namespace aoc.y2026.d12
+
+const EXPANSIONS: u64 = 8
+
+const NEVER: i64 = std.i64.MAX
+
+/// The input is not a list of square rooms that includes a room T.
+@derive(Copy)
+pub struct BadSchematic {}
+
+/// A door other than a middle one leads somewhere, so four distances are not enough.
+@derive(Copy)
+pub struct ExtraWayThrough {}
+
+/// No path crosses the workshop.
+@derive(Copy)
+pub struct NoWayThrough {}
+
+/// `plan` holds the index of a room for every cell, `walls` the bytes of the floor map.
+pub struct Room { plan: Vec<u64>, walls: Vec<u8> }
+
+pub struct Schematic { size: u64, start: u64, rooms: Vec<Room> }
+
+fn parse(text: str) -> Schematic fails { BadSchematic } {
+    let rows: Vec<str> = []
+    for line in aoc.input.lines(text) { if !line.is_empty() { rows.push(line.clone()) } }
+    if rows.len() < 2 { fail BadSchematic {} }
+    let size = rows[1].len()
+    let step = 1 + 2 * size
+    if size % 2 == 0 || rows.len() % step != 0 { fail BadSchematic {} }
+
+    let index: Map<u8, u64> = Map.new()
+    for i in 0..rows.len() / step {
+        let title = rows[i * step]
+        if title.len() != 9 { fail BadSchematic {} }     // Room "X":
+        index.insert(title.byte(6), i)
+    }
+    let rooms: Vec<Room> = []
+    for i in 0..rows.len() / step {
+        let plan: Vec<u64> = []
+        let walls: Vec<u8> = []
+        for r in 0..size {
+            let names = rows[i * step + 1 + r]
+            let floor = rows[i * step + 1 + size + r]
+            if names.len() != size || floor.len() != size { fail BadSchematic {} }
+            for c in 0..size {
+                let .Some(room) = index.lookup(names.byte(c)) else { fail BadSchematic {} }
+                plan.push(room)
+                walls.push(floor.byte(c))
+            }
+        }
+        rooms.push(Room { plan: plan, walls: walls })
+    }
+    let .Some(start) = index.lookup('T') else { fail BadSchematic {} }
+    Schematic { size: size, start: start, rooms: rooms }
+}
+
+// Sides are numbered north, east, south, west, so `(side + 2) % 4` is the opposite one.
+const WEST: u64 = 3
+const EAST: u64 = 1
+
+/// The cell next to `cell` on the given side, unless that is outside the grid.
+fn beside(cell: u64, side: u64, size: u64) -> Option<u64> {
+    let r = cell / size
+    let c = cell % size
+    if side == 0 && r > 0 { return .Some(cell - size) }
+    if side == 1 && c + 1 < size { return .Some(cell + 1) }
+    if side == 2 && r + 1 < size { return .Some(cell + size) }
+    if side == 3 && c > 0 { return .Some(cell - 1) }
+    .None
+}
+
+/// The cell in the middle of a side.
+fn middle(side: u64, size: u64) -> u64 {
+    let half = size / 2
+    if side == 0 { return half }
+    if side == 1 { return half * size + size - 1 }
+    if side == 2 { return (size - 1) * size + half }
+    half * size
+}
+
+// The distances between the four doors of a room are a Vec with `from * 4 + to` as index.
+/// Distances between the doors of a room deployed in mundane mode.
+fn walk(room: Room, size: u64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for from in 0..4 {
+        let steps: Vec<i64> = []
+        for _ in 0..size * size { steps.push(NEVER) }
+        let queue: std.VecDeque<u64> = std.VecDeque.new()
+        steps[middle(from, size)] = 0
+        queue.push_back(middle(from, size))
+        while queue.pop_front() is .Some(cell) {
+            for side in 0..4 {
+                let .Some(next) = beside(cell, side, size) else { continue }
+                if room.walls[next] == '.' && steps[next] == NEVER {
+                    steps[next] = steps[cell] + 1
+                    queue.push_back(next)
+                }
+            }
+        }
+        for to in 0..4 { out.push(steps[middle(to, size)]) }
+    }
+    out
+}
+
+/// Fewest steps from one outer door of a filled room to every door in it. A door is
+/// `cell * 4 + side`, and `inner` has the distances for the rooms it is filled with.
+fn spread(room: Room, inner: Vec<Vec<i64>>, start: u64, size: u64) -> Vec<i64> {
+    let best: Vec<i64> = []
+    for _ in 0..size * size * 4 { best.push(NEVER) }
+    let heap: std.BinaryHeap<std.Reverse<(i64, u64)>> = std.BinaryHeap.new()
+    best[start] = 0
+    heap.push(std.Reverse.new((0, start)))
+    while heap.pop() is .Some(top) {
+        let (steps, door) = top.into_inner()
+        if steps > best[door] { continue }
+        let cell = door / 4
+        let side = door % 4
+        // Through the door into the next room.
+        if beside(cell, side, size) is .Some(next) {
+            let other = next * 4 + (side + 2) % 4
+            if steps + 1 < best[other] {
+                best[other] = steps + 1
+                heap.push(std.Reverse.new((steps + 1, other)))
+            }
+        }
+        // Across this room to its other doors.
+        for to in 0..4 {
+            let across = inner[room.plan[cell]][side * 4 + to]
+            if across == NEVER { continue }
+            let other = cell * 4 + to
+            if steps + across < best[other] {
+                best[other] = steps + across
+                heap.push(std.Reverse.new((steps + across, other)))
+            }
+        }
+    }
+    best
+}
+
+/// Distances between the middle doors of a room filled with the rooms in `inner`.
+fn fill(room: Room, inner: Vec<Vec<i64>>, size: u64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for from in 0..4 {
+        let best = spread(room, inner, middle(from, size) * 4 + from, size)
+        for to in 0..4 { out.push(best[middle(to, size) * 4 + to]) }
+    }
+    out
+}
+
+/// Checks that four doors describe a room at every level: filling a room must open no
+/// way between outer doors except between middle ones that were connected before. The
+/// ways through can then only become fewer, so what holds for one level holds for all.
+fn check(plans: Schematic, inner: Vec<Vec<i64>>) fails { ExtraWayThrough } {
+    let size = plans.size
+    let outer: Vec<u64> = []
+    for cell in 0..size * size {
+        for side in 0..4 { if beside(cell, side, size) is .None { outer.push(cell * 4 + side) } }
+    }
+    for i in 0..plans.rooms.len() {
+        for start in outer {
+            let best = spread(plans.rooms[i], inner, start, size)
+            let from = start % 4
+            for door in outer {
+                if door == start { continue }
+                let to = door % 4
+                let middles = start / 4 == middle(from, size) && door / 4 == middle(to, size)
+                let allowed = middles && inner[i][from * 4 + to] != NEVER
+                if best[door] != NEVER && !allowed { fail ExtraWayThrough {} }
+            }
+        }
+    }
+}
+
+/// Fewest steps from the west side of room T to its east side after some expansions.
+pub fn cross(text: str, expansions: u64) -> i64 fails { BadSchematic, ExtraWayThrough, NoWayThrough } {
+    let plans = parse(text)?
+    let doors: Vec<Vec<i64>> = []
+    for room in plans.rooms { doors.push(walk(room, plans.size)) }
+    check(plans, doors)?
+    // The plan of T is one level by itself, and every expansion adds one more.
+    for _ in 0..expansions + 1 {
+        let filled: Vec<Vec<i64>> = []
+        for room in plans.rooms { filled.push(fill(room, doors, plans.size)) }
+        doors = filled
+    }
+    let steps = doors[plans.start][WEST * 4 + EAST]
+    if steps == NEVER { fail NoWayThrough {} }
+    steps
+}
+
+pub fn part_one(text: str) -> i64 fails { BadSchematic, ExtraWayThrough, NoWayThrough } {
+    cross(text, EXPANSIONS)?
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, BadSchematic, ExtraWayThrough, NoWayThrough } {
+    let text = aoc.input.load("inputs/2026/12.txt")?
+    let one = part_one(text)?
+    aoc.input.report("$one", "not unlocked yet")?
+}
