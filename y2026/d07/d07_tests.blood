@@ -1,0 +1,30 @@
+namespace aoc.y2026.d07
+
+// The puzzle's sample lives in a file that Git ignores, so no puzzle text is published.
+const SAMPLE: str = "inputs/2026/07-sample.txt"
+
+test "2026 day 07 part one, sample" {
+    provide { std.sys.Host } {
+        let sample = std.sys.Fs.read_text(SAMPLE)?
+        assert part_one(sample)? == "10185,13797"
+    }
+}
+
+test "2026 day 07 elimination agrees with part one, sample" {
+    provide { std.sys.Host } {
+        let sample = std.sys.Fs.read_text(SAMPLE)?
+        assert deduce(sample, "SHOVEL")? == Pos { x: 10185, y: 13797 }
+    }
+}
+
+// Part two has no sample of its own, so these clues are made up. X is only ever an end of a
+// midpoint, and M and Q are never pinned down.
+test "2026 day 07 part two, made-up clues" {
+    let clues = "K is at 6,-4\nM is between K and Q\nM is between X and R\nR is +2,+10 from Q\n"
+    assert part_two(clues)? == "4,-14"
+}
+
+test "2026 day 07 part two, not enough clues" {
+    let clues = "K is at 6,4\nM is between X and K\n"
+    assert (part_two(clues) ?? "lost") == "lost"
+}

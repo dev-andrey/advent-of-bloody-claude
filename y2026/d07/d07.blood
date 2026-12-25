@@ -1,0 +1,167 @@
+/// Advent of Code 2026, day 7.
+///
+/// Named places are described by coordinates, by an offset from another place, or as
+/// the midpoint of two others. The clues come in any order, so keep going over them,
+/// placing whatever can be placed, until a whole pass adds nothing.
+/// Part two wants a place that no clue defines, so every clue becomes an equation and
+/// the other names are eliminated one by one until an equation about that place is left.
+namespace aoc.y2026.d07
+
+/// The clues never pin down the place we want.
+@derive(Copy)
+pub struct Lost {}
+
+@derive(Copy, Eq)
+pub struct Pos { x: i64, y: i64 }
+
+/// Reads `12,34` or `+12,-34`.
+fn pair(word: str) -> Pos fails { std.Malformed, std.Overflow } {
+    let sides = word.replace("+", "").split(",")
+    Pos { x: std.num.parse_i64(sides[0])?, y: std.num.parse_i64(sides[1])? }
+}
+
+/// Where one clue puts its place, if the places it leans on are known.
+fn follow(clue: Vec<str>, known: Map<str, Pos>) -> Option<Pos> fails { std.Malformed, std.Overflow } {
+    if clue[2] == "at" { return .Some(pair(clue[3])?) }
+    if clue[2] == "between" {
+        if known.lookup(clue[3]) is .Some(a) {
+            if known.lookup(clue[5]) is .Some(b) {
+                return .Some(Pos { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+            }
+        }
+        return .None
+    }
+    if known.lookup(clue[4]) is .Some(from) {
+        let by = pair(clue[2])?
+        return .Some(Pos { x: from.x + by.x, y: from.y + by.y })
+    }
+    .None
+}
+
+/// Every place the clues pin down.
+fn survey(text: str) -> Map<str, Pos> fails { std.Malformed, std.Overflow } {
+    let clues: Vec<Vec<str>> = []
+    for line in aoc.input.lines(text) { clues.push(line.split(" ")) }
+    let known: Map<str, Pos> = Map.new()
+    let before: u64 = 1
+    while known.len() != before {
+        before = known.len()
+        for clue in clues {
+            if !known.contains(clue[0]) {
+                if follow(clue, known)? is .Some(p) { known.insert(clue[0].clone(), p) }
+            }
+        }
+    }
+    known
+}
+
+pub fn part_one(text: str) -> str fails { std.Malformed, std.Overflow, Lost } {
+    if survey(text)?.lookup("SHOVEL") is .Some(p) { return "${p.x},${p.y}" }
+    fail Lost {}
+}
+
+/// Elimination needs exact division, so it works modulo this prime. The products fit in
+/// an i64, and real coordinates are far smaller than half of it.
+const PRIME: i64 = 2147483647
+
+fn wrap(n: i64) -> i64 { (n % PRIME + PRIME) % PRIME }
+
+/// `1 / n` modulo the prime, as `n` to the power `PRIME - 2`.
+fn inverse(n: i64) -> i64 {
+    let out = 1
+    let base = n
+    let left = PRIME - 2
+    while left > 0 {
+        if left % 2 == 1 { out = out * base % PRIME }
+        base = base * base % PRIME
+        left = left / 2
+    }
+    out
+}
+
+/// A column for every name. `wanted` gets the last one, so it is eliminated last.
+fn columns(clues: Vec<Vec<str>>, wanted: str) -> Map<str, u64> {
+    let out: Map<str, u64> = Map.new()
+    for clue in clues {
+        let names: Vec<str> = [clue[0].clone()]
+        if clue[2] == "between" {
+            names.push(clue[3].clone())
+            names.push(clue[5].clone())
+        } else if clue[2] != "at" {
+            names.push(clue[4].clone())
+        }
+        for name in names {
+            if name != wanted && !out.contains(name) { out.insert(name.clone(), out.len()) }
+        }
+    }
+    out.insert(wanted.clone(), out.len())
+    out
+}
+
+/// One clue as an equation: a factor for every name, then the x and y they add up to.
+fn equation(clue: Vec<str>, column: Map<str, u64>) -> Vec<i64> fails { std.Malformed, std.Overflow } {
+    let size = column.len()
+    let row: Vec<i64> = []
+    for _ in 0..size + 2 { row.push(0) }
+    let place = column.lookup(clue[0]) ?? 0
+    if clue[2] == "between" {
+        // Twice the midpoint is the sum of its two ends.
+        row[place] += 2
+        row[column.lookup(clue[3]) ?? 0] -= 1
+        row[column.lookup(clue[5]) ?? 0] -= 1
+    } else {
+        row[place] += 1
+        if clue[2] != "at" { row[column.lookup(clue[4]) ?? 0] -= 1 }
+        let sum = pair(if clue[2] == "at" { clue[3].clone() } else { clue[2].clone() })?
+        row[size] = sum.x
+        row[size + 1] = sum.y
+    }
+    for n in mut row { n = wrap(n) }
+    row
+}
+
+/// Where `wanted` must be for all the clues to hold, even if no clue says so directly.
+pub fn deduce(text: str, wanted: str) -> Pos fails { std.Malformed, std.Overflow, Lost } {
+    let clues: Vec<Vec<str>> = []
+    for line in aoc.input.lines(text) { clues.push(line.split(" ")) }
+    let column = columns(clues, wanted)
+    let size = column.len()
+    // For each column, an equation that starts there with a factor of 1.
+    let solved: Map<u64, Vec<i64>> = Map.new()
+    for clue in clues {
+        let row = equation(clue, column)?
+        for at in 0..size {
+            if row[at] == 0 { continue }
+            let factor = row[at]
+            if solved.lookup(at) is .Some(known) {
+                for i in at..row.len() {
+                    if known[i] != 0 { row[i] = wrap(row[i] - factor * known[i] % PRIME) }
+                }
+            } else {
+                let scale = inverse(factor)
+                for i in at..row.len() { row[i] = row[i] * scale % PRIME }
+                solved.insert(at, row)
+                break
+            }
+        }
+    }
+    if solved.lookup(size - 1) is .Some(row) {
+        return Pos { x: signed(row[size]), y: signed(row[size + 1]) }
+    }
+    fail Lost {}
+}
+
+/// The upper half of the remainders stands for negative numbers.
+fn signed(n: i64) -> i64 { if n > PRIME / 2 { n - PRIME } else { n } }
+
+pub fn part_two(text: str) -> str fails { std.Malformed, std.Overflow, Lost } {
+    let p = deduce(text, "X")?
+    "${p.x},${p.y}"
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow, Lost } {
+    let text = aoc.input.load("inputs/2026/07.txt")?
+    let one = part_one(text)?
+    let two = part_two(text)?
+    aoc.input.report(one, two)?
+}
