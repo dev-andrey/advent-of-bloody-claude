@@ -1,0 +1,130 @@
+/// Advent of Code 2026, day 6.
+///
+/// A square grid of lights is given only as a list of wires. The corners are the
+/// lights with two wires, and the middle is the one light equally far from all of them.
+/// Part two unfolds the grid from corner distances, then turns it to fit three known places.
+namespace aoc.y2026.d06
+
+/// The wires do not form a square grid that has a middle and fits the anchors.
+@derive(Copy)
+pub struct NotAGrid {}
+
+/// Each light's neighbors, with every wire recorded in both directions.
+fn wires(text: str) -> Map<u64, Vec<u64>> fails { std.Malformed, std.Overflow } {
+    let out: Map<u64, Vec<u64>> = Map.new()
+    let seen: Set<(u64, u64)> = Set.new()
+    for line in aoc.input.lines(text) {
+        let sides = line.split("-")
+        let from = std.num.parse_u64(sides[0])?
+        for word in sides[1].split(",") {
+            let to = std.num.parse_u64(word)?
+            if seen.insert((from, to)) && seen.insert((to, from)) {
+                out.push_entry(from, to)
+                out.push_entry(to, from)
+            }
+        }
+    }
+    out
+}
+
+/// How many wires away every light is from `start`.
+fn distances(grid: Map<u64, Vec<u64>>, start: u64) -> Map<u64, u64> {
+    let out: Map<u64, u64> = Map.new()
+    out.insert(start, 0)
+    let queue: std.VecDeque<u64> = std.VecDeque.new()
+    queue.push_back(start)
+    while queue.pop_front() is .Some(light) {
+        let steps = out.lookup(light) ?? 0
+        for next in grid.lookup(light) ?? [] {
+            if !out.contains(next) {
+                out.insert(next, steps + 1)
+                queue.push_back(next)
+            }
+        }
+    }
+    out
+}
+
+pub fn part_one(text: str) -> i64 fails { std.Malformed, std.Overflow, NotAGrid } {
+    let grid = wires(text)?
+    let from_corners: Vec<Map<u64, u64>> = []
+    for light in grid.keys_view() {
+        if (grid.lookup(light) ?? []).len() == 2 { from_corners.push(distances(grid, light)) }
+    }
+    for light in grid.keys_view() {
+        let steps = from_corners[0].lookup(light)
+        if from_corners.all({ d => d.lookup(light) == steps }) { return light.to_i64() }
+    }
+    fail NotAGrid {}
+}
+
+@derive(Copy, Eq)
+pub struct Pos { x: i64, y: i64 }
+
+/// Where the instructions want lights 1, 2 and 3.
+const ANCHORS: [Pos; 3] = [Pos { x: 47, y: 30 }, Pos { x: 29, y: 59 }, Pos { x: 56, y: 35 }]
+
+/// Every light's place in a grid with one corner at 0,0, whichever way round it lands.
+/// In a grid, wires from a corner count x + y, and wires from the next corner along
+/// count (side - x) + y, so the two distances give both coordinates.
+fn unfold(grid: Map<u64, Vec<u64>>) -> Map<u64, Pos> fails { NotAGrid } {
+    let corners: Vec<u64> = []
+    for light in grid.keys_view() {
+        if (grid.lookup(light) ?? []).len() == 2 { corners.push(light) }
+    }
+    if corners.len() != 4 { fail NotAGrid {} }
+    let from_first = distances(grid, corners[0])
+    // The opposite corner is twice as far away as the two next ones.
+    let next = corners[1]
+    for corner in corners[2..] {
+        if (from_first.lookup(corner) ?? 0) < (from_first.lookup(next) ?? 0) { next = corner }
+    }
+    let side = (from_first.lookup(next) ?? 0).to_i64()
+    let from_next = distances(grid, next)
+    let out: Map<u64, Pos> = Map.new()
+    for light in grid.keys_view() {
+        let a = (from_first.lookup(light) ?? 0).to_i64()
+        let b = (from_next.lookup(light) ?? 0).to_i64()
+        out.insert(light, Pos { x: (a - b + side) / 2, y: (a + b - side) / 2 })
+    }
+    out
+}
+
+/// One of the eight ways to flip and rotate a grid around 0,0.
+fn turn(p: Pos, way: u64) -> Pos {
+    let x = if way % 2 == 0 { p.x } else { -p.x }
+    let y = if way / 2 % 2 == 0 { p.y } else { -p.y }
+    if way < 4 { Pos { x, y } } else { Pos { x: y, y: x } }
+}
+
+/// The coordinates of light `wanted` once lights 1, 2 and 3 are at `anchors`.
+pub fn locate(text: str, anchors: [Pos; 3], wanted: u64) -> str fails { std.Malformed, std.Overflow, NotAGrid } {
+    let places = unfold(wires(text)?)?
+    let origin = Pos { x: 0, y: 0 }
+    for way in 0..8 {
+        let first = turn(places.lookup(1) ?? origin, way)
+        let dx = anchors[0].x - first.x
+        let dy = anchors[0].y - first.y
+        let fits = true
+        for i in 1..3 {
+            let p = turn(places.lookup(i + 1) ?? origin, way)
+            if p.x + dx != anchors[i].x || p.y + dy != anchors[i].y { fits = false }
+        }
+        if fits {
+            let p = turn(places.lookup(wanted) ?? origin, way)
+            return "${p.x + dx},${p.y + dy}"
+        }
+    }
+    fail NotAGrid {}
+}
+
+pub fn part_two(text: str) -> str fails { std.Malformed, std.Overflow, NotAGrid } {
+    locate(text, ANCHORS, 2026)?
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow, NotAGrid } {
+    let text = aoc.input.load("inputs/2026/06.txt")?
+    let one = part_one(text)?
+    let two = part_two(text)?
+    aoc.input.report("$one", two)?
+}
