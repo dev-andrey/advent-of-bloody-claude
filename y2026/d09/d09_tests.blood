@@ -1,0 +1,33 @@
+namespace aoc.y2026.d09
+
+// The puzzle's samples live in files that Git ignores, so no puzzle text is published.
+const SAMPLE: str = "inputs/2026/09-sample.txt"
+const LARGE: str = "inputs/2026/09-sample-large.txt"
+
+test "2026 day 09 part one, small sample" {
+    provide { std.sys.Host } {
+        assert part_one(std.sys.Fs.read_text(SAMPLE)?) == 290521
+    }
+}
+
+test "2026 day 09 part one, large sample" {
+    provide { std.sys.Host } {
+        assert part_one(std.sys.Fs.read_text(LARGE)?) == 1853455
+    }
+}
+
+test "2026 day 09 part one, undamaged loop" {
+    assert part_one("F-7\n|#|\nL-J\n") == 50104
+}
+
+test "2026 day 09 part two, small sample" {
+    provide { std.sys.Host } {
+        assert part_two(std.sys.Fs.read_text(SAMPLE)?) == 662985
+    }
+}
+
+test "2026 day 09 part two, large sample" {
+    provide { std.sys.Host } {
+        assert part_two(std.sys.Fs.read_text(LARGE)?) == 2663193
+    }
+}
