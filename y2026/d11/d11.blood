@@ -1,0 +1,126 @@
+/// Advent of Code 2026, day 11.
+///
+/// A program of additions and mirror flips runs on a single register. Part two runs
+/// it backwards on whole ranges of numbers, because the starting values that reach
+/// one result are far too many to list but sit in few unbroken stretches.
+namespace aoc.y2026.d11
+
+/// The item to look up: part one's start and part two's result.
+const PI: i64 = 2026
+
+/// A line of the input is not one of the known instructions.
+@derive(Copy)
+pub struct BadInstruction {}
+
+@derive(Copy)
+pub enum When {
+    Always,
+    Below { limit: i64 },
+    Above { limit: i64 },
+}
+
+/// Sets acc to `x + acc`, or to `x - acc` when `flip` is set.
+@derive(Copy)
+pub struct Step { flip: bool, x: i64, when: When }
+
+fn parse(text: str) -> Vec<Step> fails { std.Malformed, std.Overflow, BadInstruction } {
+    let steps: Vec<Step> = []
+    for line in aoc.input.lines(text) {
+        // acc = acc + X | acc = X - acc, then maybe: if acc < Y
+        let words = line.split(" ")
+        if words.len() != 5 && words.len() != 9 { fail BadInstruction {} }
+        let flip = words[3] == "-"
+        let x = std.num.parse_i64(words[if flip { 2 } else { 4 }])?
+        let when: When = .Always
+        if words.len() == 9 {
+            let limit = std.num.parse_i64(words[8])?
+            when = if words[7] == "<" { .Below(limit) } else { .Above(limit) }
+        }
+        steps.push(Step { flip: flip, x: x, when: when })
+    }
+    steps
+}
+
+fn run(steps: Vec<Step>, item: i64) -> i64 {
+    let acc = item
+    for step in steps {
+        let applies = match step.when {
+            .Always => true,
+            .Below(limit) => acc < limit,
+            .Above(limit) => acc > limit,
+        }
+        if applies { acc = if step.flip { step.x - acc } else { step.x + acc } }
+    }
+    acc
+}
+
+pub fn part_one(text: str) -> i64 fails { std.Malformed, std.Overflow, BadInstruction } {
+    run(parse(text)?, PI)
+}
+
+/// Every whole number from `low` to `high`.
+@derive(Copy)
+pub struct Span { low: i64, high: i64 }
+
+/// Beyond any value the program can reach, with room left to add to it.
+const FAR: i64 = 1000000000000000000
+
+fn push_overlap(mut out: Vec<Span>, a: Span, b: Span) {
+    let low = if a.low > b.low { a.low } else { b.low }
+    let high = if a.high < b.high { a.high } else { b.high }
+    if low <= high { out.push(Span { low: low, high: high }) }
+}
+
+/// The same numbers in order, with touching and overlapping spans joined.
+fn joined(move spans: Vec<Span>) -> Vec<Span> {
+    spans.sort_by { (a: Span, b: Span) -> Ordering => a.low.cmp(b.low) }
+    let out: Vec<Span> = []
+    for span in spans {
+        let last = out.len()
+        if last > 0 && span.low <= out[last - 1].high + 1 {
+            if span.high > out[last - 1].high { out[last - 1].high = span.high }
+        } else {
+            out.push(span)
+        }
+    }
+    out
+}
+
+/// Every value of acc before `step` that leaves it somewhere in `after`.
+fn undo(step: Step, after: Vec<Span>) -> Vec<Span> {
+    // The step changes values inside `runs` and leaves those inside `skips` alone.
+    let all = Span { low: -FAR, high: FAR }
+    let none = Span { low: 1, high: 0 }
+    let (runs, skips) = match step.when {
+        .Always => (all, none),
+        .Below(limit) => (Span { low: -FAR, high: limit - 1 }, Span { low: limit, high: FAR }),
+        .Above(limit) => (Span { low: limit + 1, high: FAR }, Span { low: -FAR, high: limit }),
+    }
+    let before: Vec<Span> = []
+    for span in after {
+        let source = if step.flip {
+            Span { low: step.x - span.high, high: step.x - span.low }
+        } else {
+            Span { low: span.low - step.x, high: span.high - step.x }
+        }
+        push_overlap(mut before, source, runs)
+        push_overlap(mut before, span, skips)
+    }
+    joined(move before)
+}
+
+pub fn part_two(text: str) -> i64 fails { std.Malformed, std.Overflow, BadInstruction } {
+    let steps = parse(text)?
+    let spans: Vec<Span> = [Span { low: PI, high: PI }]
+    for i in 0..steps.len() { spans = undo(steps[steps.len() - 1 - i], spans) }
+    let count: i64 = 0
+    for span in spans { count += span.high - span.low + 1 }
+    count
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow, BadInstruction } {
+    let text = aoc.input.load("inputs/2026/11.txt")?
+    let one = part_one(text)?
+    let two = part_two(text)?
+    aoc.input.report("$one", "$two")?
+}
