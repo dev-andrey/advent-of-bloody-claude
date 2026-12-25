@@ -1,0 +1,70 @@
+/// Advent of Code 2026, day 8.
+///
+/// A seed grows by copying a stretch of itself, reversed, onto its own end. The
+/// long string is never built: each wanted letter is traced back through the
+/// copies until it lands inside the seed.
+namespace aoc.y2026.d08
+
+/// How much further along the password starts in part two.
+const FAR_AHEAD: u64 = 100000000000000
+
+/// A line of the input is missing or is not `name: value`.
+@derive(Copy)
+pub struct BadParameters {}
+
+/// The value after `name: `.
+fn value_of(text: str, name: str) -> str fails { BadParameters } {
+    for line in aoc.input.lines(text) {
+        let sides = line.split(": ")
+        if sides.len() == 2 && sides[0] == name { return sides[1].clone() }
+    }
+    fail BadParameters {}
+}
+
+/// Where in a seed of `size` letters the letter at `place` (from 0) was first copied from.
+fn trace(size: u64, place: u64) -> u64 {
+    let at = place
+    while at >= size {
+        // Step n appends n letters, so find the step that wrote this one.
+        let step: u64 = 1
+        let begin = size
+        while begin + step <= at {
+            begin += step
+            step += 1
+        }
+        // It copied places step-1 to 2*step-2, last one first.
+        at = 2 * step - 2 - (at - begin)
+    }
+    at
+}
+
+/// `length` letters of the grown string, from the letter at `start` (from 1).
+fn password(seed: str, start: u64, length: u64) -> str {
+    let out = ""
+    for i in 0..length {
+        let from = trace(seed.len(), start - 1 + i)
+        out = "$out${seed[from..from + 1]}"
+    }
+    out
+}
+
+fn solve(text: str, extra: u64) -> str fails { std.Malformed, std.Overflow, BadParameters } {
+    let start = std.num.parse_u64(value_of(text, "Password start")?)?
+    let length = std.num.parse_u64(value_of(text, "Password length")?)?
+    password(value_of(text, "Seed")?, start + extra, length)
+}
+
+pub fn part_one(text: str) -> str fails { std.Malformed, std.Overflow, BadParameters } {
+    solve(text, 0)?
+}
+
+pub fn part_two(text: str) -> str fails { std.Malformed, std.Overflow, BadParameters } {
+    solve(text, FAR_AHEAD)?
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow, BadParameters } {
+    let text = aoc.input.load("inputs/2026/08.txt")?
+    let one = part_one(text)?
+    let two = part_two(text)?
+    aoc.input.report(one, two)?
+}
