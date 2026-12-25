@@ -1,0 +1,48 @@
+/// Advent of Code 2026, day 4.
+///
+/// Each barcode is a pattern repeated and cut to length, with some colors
+/// unreadable. Find the shortest pattern that agrees with every readable color.
+/// Part one does this for each line, part two for all lines joined into one.
+namespace aoc.y2026.d04
+
+const UNKNOWN: u8 = '?'
+
+/// Whether some pattern of `size` colors, repeated, matches every readable color.
+fn fits(code: str, size: u64) -> bool {
+    let pattern: Vec<u8> = []
+    for i in 0..code.len() {
+        let color = code.byte(i)
+        if i < size {
+            pattern.push(color)
+        } else if pattern[i % size] == UNKNOWN {
+            pattern[i % size] = color
+        } else if color != UNKNOWN && color != pattern[i % size] {
+            return false
+        }
+    }
+    true
+}
+
+fn shortest(code: str) -> u64 {
+    for size in 1..code.len() {
+        if fits(code, size) { return size }
+    }
+    code.len()
+}
+
+pub fn part_one(text: str) -> i64 {
+    let total: u64 = 0
+    for code in aoc.input.lines(text) { total += shortest(code) }
+    total.to_i64()
+}
+
+pub fn part_two(text: str) -> i64 {
+    shortest(text.replace("\r", "").replace("\n", "")).to_i64()
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let text = aoc.input.load("inputs/2026/04.txt")?
+    let one = part_one(text)
+    let two = part_two(text)
+    aoc.input.report("$one", "$two")?
+}
