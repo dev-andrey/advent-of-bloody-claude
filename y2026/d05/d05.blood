@@ -1,0 +1,93 @@
+/// Advent of Code 2026, day 5.
+///
+/// A display starts at 0 and each button changes the number on it. Explore one
+/// press at a time, following only numbers not seen before, and add them all up.
+/// Part one stops after three presses. Part two has no such stop, but the
+/// display holds four digits, so the search runs out of new numbers.
+namespace aoc.y2026.d05
+
+const NO_LIMIT: u64 = 18446744073709551615
+
+pub enum Button {
+    Append(str),
+    Times(u64),
+    Divide(u64),
+    Replace(str, str),
+    Octal,
+    Backspace,
+}
+
+fn parse(word: str) -> Button fails { std.Malformed, std.Overflow } {
+    let name = word[1..word.len() - 1].clone()
+    if name == "oct" { return .Octal }
+    if name == "bksp" { return .Backspace }
+    if name.starts_with("*") { return .Times(std.num.parse_u64(name[1..])?) }
+    if name.starts_with("/") { return .Divide(std.num.parse_u64(name[1..])?) }
+    if name.contains("->") {
+        let sides = name.split("->")
+        return .Replace(sides[0].clone(), sides[1].clone())
+    }
+    .Append(name)
+}
+
+fn octal(value: u64) -> u64 {
+    let out: u64 = 0
+    let place: u64 = 1
+    let rest = value
+    while rest > 0 {
+        out += rest % 8 * place
+        rest /= 8
+        if rest > 0 { place *= 10 }
+    }
+    out
+}
+
+fn press(button: Button, shown: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    match button {
+        .Append(digits) => std.num.parse_u64("$shown$digits")?,
+        .Times(n) => shown * n,
+        .Divide(n) => shown / n,
+        .Replace(from, to) => std.num.parse_u64("$shown".replace(from, to))?,
+        .Octal => octal(shown),
+        .Backspace => shown / 10,
+    }
+}
+
+/// The sum of all numbers reachable from 0 in at most `presses` button presses.
+/// A press that would show more than `limit` does nothing.
+fn total_reachable(text: str, presses: u64, limit: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let buttons: Vec<Button> = []
+    for word in text.split_whitespace() { buttons.push(parse(word)?) }
+    let seen: Set<u64> = [0]
+    let latest: Vec<u64> = [0]
+    let left = presses
+    while left > 0 && !latest.is_empty() {
+        let next: Vec<u64> = []
+        for shown in latest {
+            for button in buttons {
+                let value = press(button, shown)?
+                if value <= limit && seen.insert(value) { next.push(value) }
+            }
+        }
+        latest = next
+        left -= 1
+    }
+    let total: u64 = 0
+    for value in seen.items_view() { total += value }
+    total.to_i64()
+}
+
+pub fn part_one(text: str) -> i64 fails { std.Malformed, std.Overflow } {
+    total_reachable(text, 3, NO_LIMIT)?
+}
+
+pub fn part_two(text: str) -> i64 fails { std.Malformed, std.Overflow } {
+    total_reachable(text, NO_LIMIT, 9999)?
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let text = aoc.input.load("inputs/2026/05.txt")?
+    let one = part_one(text)?
+    let two = part_two(text)?
+    aoc.input.report("$one", "$two")?
+}
