@@ -202,5 +202,5 @@ pub fn part_one(text: str) -> i64 fails { BadSchematic, ExtraWayThrough, NoWayTh
 pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, BadSchematic, ExtraWayThrough, NoWayThrough } {
     let text = aoc.input.load("inputs/2026/12.txt")?
     let one = part_one(text)?
-    aoc.input.report("$one", "not unlocked yet")?
+    aoc.input.report("$one", "none, the last day has only one puzzle")?
 }
