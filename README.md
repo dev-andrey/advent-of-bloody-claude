@@ -1,5 +1,11 @@
 # Advent of Code in Blood
 
+The goal of this repository was to see how Claude Opus 5.6 copes with a new programming language that has few code examples to learn from. The language is [Blood](https://blood-lang.org), which is still in early pre-alpha, and the test was Advent of Code 2026.
+
+Opus was very successful. It solved all 12 days in Blood and earned all 24 stars. It did need one nudge: its first attempt at day 10 part two ran out of memory, and it found a better approach after being questioned about how long it was taking.
+
+## About the code
+
 One folder per day, shared input helpers, and a test against each puzzle's sample. Tested with Blood 0.0.22 on Linux x86-64.
 
 ## Set up
