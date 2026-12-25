@@ -1,0 +1,238 @@
+/// Advent of Code 2026, day 10.
+///
+/// Every robot is walled in with one shelter of its own, so the robots never get in each
+/// other's way and each one's shortest path can be found alone.
+/// In part two all robots of a group obey the same instruction. Any two of them are easy to
+/// solve exactly, and the whole group can't be faster than its slowest pair. So try a limit,
+/// drop every position in which some pair can no longer make it, and raise the limit by one
+/// until the group gets home.
+namespace aoc.y2026.d10
+
+/// A robot has no way to a shelter.
+@derive(Copy)
+pub struct Stranded {}
+
+@derive(Copy, Eq)
+struct Pos { y: u64, x: u64 }
+
+/// The maps, one per group of robots.
+fn regions(text: str) -> Vec<Vec<str>> {
+    let out: Vec<Vec<str>> = []
+    let map: Vec<str> = []
+    for line in aoc.input.lines(text) {
+        if line.is_empty() {
+            out.push(map)
+            map = []
+        } else {
+            map.push(line.clone())
+        }
+    }
+    out.push(map)
+    out
+}
+
+fn robots(map: Vec<str>) -> Vec<Pos> {
+    let out: Vec<Pos> = []
+    for y in 0..map.len() {
+        for x in 0..map[y].len() {
+            if map[y].byte(x) == '@' { out.push(Pos { y: y, x: x }) }
+        }
+    }
+    out
+}
+
+/// The tile one step from `at`. Crystals surround every region, so it is always on the map.
+fn step(at: Pos, side: u64) -> Pos {
+    if side == 0 { return Pos { y: at.y - 1, x: at.x } }
+    if side == 1 { return Pos { y: at.y, x: at.x + 1 } }
+    if side == 2 { return Pos { y: at.y + 1, x: at.x } }
+    Pos { y: at.y, x: at.x - 1 }
+}
+
+/// The fewest steps from `start` to a shelter.
+fn distance(map: Vec<str>, start: Pos) -> u64 fails { Stranded } {
+    let seen: Vec<Vec<bool>> = []
+    for line in map {
+        let row: Vec<bool> = []
+        for _ in 0..line.len() { row.push(false) }
+        seen.push(row)
+    }
+    seen[start.y][start.x] = true
+    let edge: Vec<Pos> = [start]
+    let steps: u64 = 0
+    while edge.len() > 0 {
+        let next: Vec<Pos> = []
+        for at in edge {
+            if map[at.y].byte(at.x) == 'S' { return steps }
+            for side in 0..4 {
+                let to = step(at, side)
+                if map[to.y].byte(to.x) != '#' && !seen[to.y][to.x] {
+                    seen[to.y][to.x] = true
+                    next.push(to)
+                }
+            }
+        }
+        edge = next
+        steps += 1
+    }
+    fail Stranded {}
+}
+
+pub fn part_one(text: str) -> u64 fails { Stranded } {
+    let product: u64 = 1
+    for map in regions(text) {
+        let total: u64 = 0
+        for robot in robots(map) { total += distance(map, robot)? }
+        product *= total
+    }
+    product
+}
+
+/// One robot's own labyrinth. Its tiles are numbered from 0, where the robot starts.
+struct Maze {
+    /// For each tile, where each of the four instructions leads.
+    moves: Vec<Vec<u64>>,
+    /// The other way around: for each instruction and tile, the tiles it brings here.
+    origins: Vec<Vec<Vec<u64>>>,
+    shelter: u64,
+}
+
+fn explore(map: Vec<str>, start: Pos) -> Maze fails { Stranded } {
+    let width = map[0].len()
+    let number: Map<u64, u64> = Map.new()
+    number.insert(start.y * width + start.x, 0)
+    let tiles: Vec<Pos> = [start]
+    let moves: Vec<Vec<u64>> = []
+    let shelter: Option<u64> = .None
+    let at: u64 = 0
+    while at < tiles.len() {
+        let here = tiles[at]
+        if map[here.y].byte(here.x) == 'S' { shelter = .Some(at) }
+        let row: Vec<u64> = []
+        for side in 0..4 {
+            let to = step(here, side)
+            if map[to.y].byte(to.x) == '#' {
+                row.push(at)
+                continue
+            }
+            let key = to.y * width + to.x
+            if !number.contains(key) {
+                number.insert(key, tiles.len())
+                tiles.push(to)
+            }
+            row.push(number.lookup(key) ?? 0)
+        }
+        moves.push(row)
+        at += 1
+    }
+    let origins: Vec<Vec<Vec<u64>>> = []
+    for side in 0..4 {
+        let into: Vec<Vec<u64>> = []
+        for _ in 0..moves.len() { into.push([]) }
+        for from in 0..moves.len() { into[moves[from][side]].push(from) }
+        origins.push(into)
+    }
+    if shelter is .Some(s) { return Maze { moves: moves, origins: origins, shelter: s } }
+    fail Stranded {}
+}
+
+/// More instructions than any pair needs: these two can never both be home.
+const NEVER: u64 = 1000000000
+
+/// How many instructions two robots need from every pair of tiles, found by walking back
+/// from both shelters. Tiles `a` and `b` are at `a * second.moves.len() + b`.
+fn pair_table(first: Maze, second: Maze) -> Vec<u64> {
+    let width = second.moves.len()
+    let out: Vec<u64> = []
+    for _ in 0..first.moves.len() * width { out.push(NEVER) }
+    let home = first.shelter * width + second.shelter
+    out[home] = 0
+    let queue: Vec<u64> = [home]
+    let next: u64 = 0
+    while next < queue.len() {
+        let place = queue[next]
+        next += 1
+        let steps = out[place] + 1
+        for side in 0..4 {
+            for a in first.origins[side][place / width] {
+                for b in second.origins[side][place % width] {
+                    if out[a * width + b] == NEVER {
+                        out[a * width + b] = steps
+                        queue.push(a * width + b)
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+@derive(Copy)
+struct Pair { a: u64, b: u64 }
+
+/// Instructions that the slowest pair still needs.
+fn bound(state: Vec<u64>, mazes: Vec<Maze>, pairs: Vec<Pair>, tables: Vec<Vec<u64>>) -> u64 {
+    let out: u64 = 0
+    for i in 0..pairs.len() {
+        let p = pairs[i]
+        let need = tables[i][state[p.a] * mazes[p.b].moves.len() + state[p.b]]
+        if need > out { out = need }
+    }
+    out
+}
+
+/// The fewest shared instructions that bring every robot of a group home.
+fn broadcast(map: Vec<str>) -> u64 fails { Stranded } {
+    let mazes: Vec<Maze> = []
+    for robot in robots(map) { mazes.push(explore(map, robot)?) }
+    if mazes.len() == 1 { return distance(map, robots(map)[0])? }
+    let pairs: Vec<Pair> = []
+    let tables: Vec<Vec<u64>> = []
+    for b in 0..mazes.len() {
+        for a in 0..b {
+            pairs.push(Pair { a: a, b: b })
+            tables.push(pair_table(mazes[a], mazes[b]))
+        }
+    }
+    let start: Vec<u64> = []
+    for _ in 0..mazes.len() { start.push(0) }
+    let limit = bound(start, mazes, pairs, tables)
+    while limit < NEVER {
+        let seen: Set<Vec<u64>> = Set.new()
+        seen.insert(start.clone())
+        let edge: Vec<Vec<u64>> = [start.clone()]
+        let left = limit
+        while edge.len() > 0 {
+            // With nothing left to send, only the finished group survives the check below.
+            if left == 0 { return limit }
+            left -= 1
+            let next: Vec<Vec<u64>> = []
+            for state in edge {
+                for side in 0..4 {
+                    let to: Vec<u64> = []
+                    for i in 0..state.len() { to.push(mazes[i].moves[state[i]][side]) }
+                    if !seen.contains(to) && bound(to, mazes, pairs, tables) <= left {
+                        seen.insert(to.clone())
+                        next.push(to)
+                    }
+                }
+            }
+            edge = next
+        }
+        limit += 1
+    }
+    fail Stranded {}
+}
+
+pub fn part_two(text: str) -> u64 fails { Stranded } {
+    let product: u64 = 1
+    for map in regions(text) { product *= broadcast(map)? }
+    product
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, Stranded } {
+    let text = aoc.input.load("inputs/2026/10.txt")?
+    let one = part_one(text)?
+    let two = part_two(text)?
+    aoc.input.report("$one", "$two")?
+}
